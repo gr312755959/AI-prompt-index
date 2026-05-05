@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>郭总专属-AI生图提示词索引｜自动更新版</title>
+  <title>郭总专属-AI生图提示词索引｜分享版</title>
   <style>
     :root{
       --bg:#f4f1ea;--paper:#fffdf8;--ink:#172033;--muted:#667085;--line:#e4dacb;
@@ -52,20 +52,20 @@
 <body>
 <div class="app">
   <aside>
-    <div class="brand"><div class="mark">郭</div><div><h1>郭总专属自动更新索引</h1><div class="sub">AI 生图提示词｜在线同步+内置兜底</div></div></div>
+    <div class="brand"><div class="mark">郭</div><div><h1>郭总专属分享索引</h1><div class="sub">AI 生图提示词｜离线内容封装</div></div></div>
     <div class="panel"><div class="label">搜索 <small>名称 / 作者 / 来源 / 提示词</small></div><input id="search" class="search" placeholder="比如：海报、UI、人物、国风、产品、信息图…" /></div>
     <div class="panel"><div class="label">数据源</div><div class="row" id="sourceFilters"><button class="pill active" data-source="全部">全部</button><button class="pill" data-source="FreestyleFly">FreestyleFly</button><button class="pill" data-source="EvoLinkAI">EvoLinkAI</button></div></div>
     <div class="panel"><div class="label">用途场景 <small>优先按这个找</small></div><div class="filters" id="categoryList"></div></div>
     <div class="panel"><div class="label">内容形态 <small>适合交付什么</small></div><div class="filters" id="formatList"></div></div>
     <div class="panel"><div class="label">推荐画幅 <small>按使用位置缩小范围</small></div><div class="filters" id="ratioList"></div></div>
     <div class="panel"><div class="label">原始分册 / 栏目 <small>保留旧网页路径</small></div><div class="filters" id="sectionList"></div></div>
-    <div class="panel"><div class="label">操作</div><div class="row"><button id="refresh" class="btn small">刷新数据</button><button id="exportCsv" class="btn secondary small">导出CSV</button></div><p class="hint">首次打开需要联网读取 GitHub Markdown / README 和参考图。页面会自动读取两个参考网页的最新内容；网络不可用时仍使用内置数据。</p></div>
+    <div class="panel"><div class="label">操作</div><div class="row"><button id="refresh" class="btn small">刷新数据</button><button id="exportCsv" class="btn secondary small">导出CSV</button></div><p class="hint">首次打开需要联网读取 GitHub Markdown / README 和参考图。案例文字已封装进本文件，分享给别人可直接打开；有网时参考图会自动显示。</p></div>
   </aside>
   <main>
     <section class="hero">
       <div class="heroCard">
-        <h2>郭总专属-AI生图提示词索引｜自动更新版</h2>
-        <p>这是自动更新版：页面打开后会先载入内置案例，随后自动同步两个参考网页的最新 Markdown 内容。同步成功后列表会即时刷新；同步失败时保留内置数据，保证不同设备仍可打开查阅。</p>
+        <h2>郭总专属-AI生图提示词索引｜分享版</h2>
+        <p>这是适合转发使用的单文件封装版：案例标题、分类、提示词和来源已经内置，不再依赖打开时实时读取 GitHub。先按用途场景查找，再用内容形态和推荐画幅缩小范围，最后进入详情复制提示词。</p>
         <div class="miniGuide">
           <div class="guideItem"><b>1. 先选用途</b><span>海报、UI、人物、产品、信息图等，直接对应你要做的内容。</span></div>
           <div class="guideItem"><b>2. 再选形态</b><span>区分截图、摄影、插画、品牌物料、教程图等交付类型。</span></div>
@@ -79,7 +79,7 @@
         <div class="stat"><b id="imageCount">—</b><span>带参考图</span></div>
       </div>
     </section>
-    <div class="toolbar"><div class="toolbarInner"><div id="status" class="loading"><span class="spinner"></span>正在载入内置数据，并准备同步最新内容…</div><div class="meta" id="currentFilter">全部案例</div></div></div>
+    <div class="toolbar"><div class="toolbarInner"><div id="status" class="loading"><span class="spinner"></span>正在载入内置案例数据…</div><div class="meta" id="currentFilter">全部案例</div></div></div>
     <section id="grid" class="grid"></section>
     <div id="empty" class="empty">没有找到匹配案例。换个关键词试试，比如“海报”“人物”“信息图”“国风”“产品”。</div>
   </main>
@@ -253,43 +253,33 @@ function parseEvolinkReadme(md){
     return enrichCase(item);
   }).filter(x=>x.prompt || x.image || x.title);
 }
-async function syncOnlineData(showLoading=false){
-  if(showLoading) $('status').innerHTML = '<span class="spinner"></span>正在同步两个参考网页的最新内容…';
-  const freestylePacks = await Promise.all(FREESTYLE_SOURCES.map(async src => ({src, md: await fetchFirst(src.urls, true)})));
-  const evolinkMd = await fetchFirst(EVOLINK_README_URLS, true);
-  const fresh = [
-    ...freestylePacks.flatMap(({src, md}) => parseFreestyleGallery(md, src)),
-    ...parseEvolinkReadme(evolinkMd)
-  ].map((item, index) => ({...item, id:index + 1}));
-  if(!fresh.length) throw new Error('没有解析到在线案例');
-  return fresh;
-}
 async function loadData(force=false){
   $('refresh').disabled = true;
-  const embedded = EMBEDDED_CASES.map(item => enrichCase({...item}));
-  allCases = embedded;
-  buildSectionList(); buildCategoryList(); buildFormatList(); buildRatioList(); applyFilters();
-  const day = new Date(PACKAGED_AT).toLocaleDateString('zh-CN');
-  $('status').innerHTML = `已先载入内置案例 <b>${embedded.length}</b> 个，正在后台同步最新内容…`;
-  try{
-    const fresh = await syncOnlineData(force);
-    allCases = fresh;
-    localStorage.setItem('guozong_ai_prompt_index_auto_latest', JSON.stringify({time:Date.now(), cases:allCases}));
+  if(!force){
+    allCases = EMBEDDED_CASES.map(item => enrichCase({...item}));
     buildSectionList(); buildCategoryList(); buildFormatList(); buildRatioList(); applyFilters();
-    const now = new Date().toLocaleString('zh-CN', {hour12:false});
-    $('status').innerHTML = `已同步最新内容 <b>${allCases.length}</b> 个案例，更新时间：${now}`;
+    const day = new Date(PACKAGED_AT).toLocaleDateString('zh-CN');
+    $('status').innerHTML = `已载入内置案例 <b>${allCases.length}</b> 个，封装日期：${day}。有网时参考图会自动显示。`;
+    $('refresh').disabled = false;
+    return;
+  }
+  $('status').innerHTML = '<span class="spinner"></span>正在尝试在线刷新数据…';
+  try{
+    const freestylePacks = await Promise.all(FREESTYLE_SOURCES.map(async src => ({src, md: await fetchFirst(src.urls, true)})));
+    const evolinkMd = await fetchFirst(EVOLINK_README_URLS, true);
+    allCases = [
+      ...freestylePacks.flatMap(({src, md}) => parseFreestyleGallery(md, src)),
+      ...parseEvolinkReadme(evolinkMd)
+    ].map((item, index) => ({...item, id:index + 1}));
+    if(!allCases.length) throw new Error('没有解析到案例');
+    localStorage.setItem('guozong_ai_prompt_index_shared_refresh', JSON.stringify({time:Date.now(), cases:allCases}));
+    buildSectionList(); buildCategoryList(); buildFormatList(); buildRatioList(); applyFilters();
+    $('status').innerHTML = `在线刷新完成 <b>${allCases.length}</b> 个案例。`;
   }catch(err){
     console.error(err);
-    const cached = localStorage.getItem('guozong_ai_prompt_index_auto_latest');
-    if(cached){
-      const data = JSON.parse(cached);
-      allCases = (data.cases || embedded).map(item => enrichCase({...item}));
-      buildSectionList(); buildCategoryList(); buildFormatList(); buildRatioList(); applyFilters();
-      const cacheTime = data.time ? new Date(data.time).toLocaleString('zh-CN', {hour12:false}) : '未知';
-      $('status').innerHTML = `在线同步失败，已使用上次缓存 <b>${allCases.length}</b> 个案例，缓存时间：${cacheTime}`;
-    }else{
-      $('status').innerHTML = `在线同步失败，已使用内置案例 <b>${embedded.length}</b> 个。封装日期：${day}`;
-    }
+    allCases = EMBEDDED_CASES.map(item => enrichCase({...item}));
+    buildSectionList(); buildCategoryList(); buildFormatList(); buildRatioList(); applyFilters();
+    $('status').innerHTML = `在线刷新失败，已继续使用内置案例 <b>${allCases.length}</b> 个。`;
   }finally{ $('refresh').disabled = false; }
 }
 function sourceScopedCases(){ return allCases.filter(c => activeSource === '全部' || c.source === activeSource); }
@@ -377,7 +367,7 @@ function exportCsv(){
   const rows = [['序号','数据源','原编号','名称','作者/来源','分册或栏目','用途场景','内容形态','推荐画幅','标签','提示词','参考图','源页面'], ...filteredCases.map(x=>[x.id,x.source,x.caseNo,x.title,x.author,x.section,x.category,x.format,x.ratio,(x.tags||[]).join(' / '),x.prompt,x.image,x.sourcePage])];
   const csv = rows.map(r=>r.map(v=>`"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `郭总专属-AI生图提示词索引-自动更新版-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `郭总专属-AI生图提示词索引-分享版-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
 }
 $('search').addEventListener('input', applyFilters);
 $('refresh').addEventListener('click', ()=>loadData(true));
